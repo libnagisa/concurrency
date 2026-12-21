@@ -1,23 +1,5 @@
 #pragma once
 
-#include <atomic>
-#include <concepts>
-#include <memory>
-#include <optional>
-#include <type_traits>
-#include <utility>
-#if __has_include(<mutex>)
-#	include <mutex>
-#endif
-
-#if !__has_include(<stdexec/execution.hpp>)
-#	error "the nagisa.concurrency library requires a C++20 compiler with support for the stdexec library"
-#endif
-
-#include <stdexec/execution.hpp>
-
-#include <nagisa/dsal/intrusive_list.h>
-#include <nagisa/concurrency/call_in_critical_section.h>
 #include "./requeue_policy.h"
 
 #include <nagisa/concurrency/environment.h>
@@ -452,25 +434,5 @@ public:
 	}
 };
 
-#if __has_include(<mutex>)
-template <class... Args>
-using trigger = basic_trigger<::std::mutex, Args...>;
-#endif
-
 NAGISA_BUILD_LIB_DETAIL_END
 
-NAGISA_BUILD_LIB_BEGIN
-
-using details::trigger_task;
-namespace run_policy = details::run_policy;
-namespace requeue_policy = details::requeue_policy;
-using details::queue_at_front;
-using details::queue_at_back;
-using details::basic_trigger;
-#if __has_include(<mutex>)
-using details::trigger;
-#endif
-
-NAGISA_BUILD_LIB_END
-
-#include <nagisa/build_lib/destruct.h>

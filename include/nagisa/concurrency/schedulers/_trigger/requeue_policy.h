@@ -1,12 +1,6 @@
 #pragma once
 
-#include <concepts>
-#include <iterator>
-#include <type_traits>
-#include <utility>
-
-#include <nagisa/concurrency/call_in_critical_section.h>
-#include <nagisa/concurrency/environment.h>
+#include "./environment.h"
 
 NAGISA_BUILD_LIB_DETAIL_BEGIN
 
@@ -127,4 +121,3 @@ namespace requeue_policy
 
 NAGISA_BUILD_LIB_DETAIL_END
 
-#include <nagisa/build_lib/destruct.h>

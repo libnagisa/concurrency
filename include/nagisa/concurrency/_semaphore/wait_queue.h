@@ -27,6 +27,7 @@ public:
 	node_type* _tail = nullptr;
 
 	[[nodiscard]] constexpr bool empty() const noexcept { return _head == nullptr; }
+	[[nodiscard]] constexpr node_type* front() const noexcept { return _head; }
 
 	constexpr void push_back(node_type& node) noexcept
 	{

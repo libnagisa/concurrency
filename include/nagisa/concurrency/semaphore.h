@@ -40,6 +40,11 @@
 ///   @c bounded_resource_pool<Token, N> 是容量固定的版本；N 为 1 时容器是一个槽
 ///   加一个标志位（@c single_slot），和手写的单槽池一样大。
 ///
+/// - @c batch_resource_pool<Token, Container> 一次取 n 个、一次还 n 个：
+///   acquire(span)/try_acquire(span) 把 span.size() 个 token 写进调用方的缓冲区，
+///   permit 析构时整批归还（一次加锁）。严格 FIFO，凑不齐的队首会挡住后面的请求。
+///   @c bounded_batch_resource_pool<Token, N> 是容量固定的版本。
+///
 /// @c acquire() 的完成信号随容器而定：容器的 empty()/back()/pop_back() 都是
 /// noexcept 时（vector、deque、bounded_stack）只有 set_value/set_stopped；
 /// 任何一个可能抛，才多出 set_error(exception_ptr)。归还时（permit 析构）
@@ -84,6 +89,8 @@ using details::resource_token;
 using details::resource_pool;
 using details::bounded_stack;
 using details::bounded_resource_pool;
+using details::batch_resource_pool;
+using details::bounded_batch_resource_pool;
 
 NAGISA_BUILD_LIB_END
 

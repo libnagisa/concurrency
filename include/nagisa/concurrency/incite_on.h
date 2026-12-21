@@ -150,6 +150,42 @@ namespace _incite_on
 	template <class From, class To>
 	using copy_cvref_t = typename copy_cvref<From, To>::type;
 
+	template <class Env>
+	struct forwarding_env
+	{
+		template <class Query, class... Args>
+			requires ::std::default_initializable<Query>
+				&& (::stdexec::forwarding_query(Query{}))
+				&& requires(Env const& e, Query q, Args&&... args)
+				{
+					e.query(q, ::std::forward<Args>(args)...);
+				}
+		[[nodiscard]] constexpr auto query(Query q, Args&&... args) const
+			noexcept(noexcept(_env.query(q, ::std::forward<Args>(args)...)))
+			-> decltype(_env.query(q, ::std::forward<Args>(args)...))
+		{
+			return _env.query(q, ::std::forward<Args>(args)...);
+		}
+
+#ifdef _MSC_VER
+		[[msvc::no_unique_address]]
+#else
+		[[no_unique_address]]
+#endif
+		Env _env;
+	};
+
+	template <class Env>
+	forwarding_env(Env) -> forwarding_env<Env>;
+
+	template <class Q>
+	[[nodiscard]] constexpr auto forward_env_of(Q&& q)
+		noexcept(noexcept(::stdexec::get_env(::std::forward<Q>(q))))
+		-> forwarding_env<::stdexec::env_of_t<Q>>
+	{
+		return forwarding_env<::stdexec::env_of_t<Q>>{ ::stdexec::get_env(::std::forward<Q>(q)) };
+	}
+
 	template <class Ops, class Rcvr>
 	struct receiver
 	{
@@ -158,13 +194,13 @@ namespace _incite_on
 		Ops* _ops;
 
 		[[nodiscard]] constexpr auto get_env() const noexcept
-			-> ::stdexec::env_of_t<Rcvr>
+			-> forwarding_env<::stdexec::env_of_t<Rcvr>>
 		{
-			return ::stdexec::get_env(_ops->_rcvr);
+			return forward_env_of(_ops->_rcvr);
 		}
 
 		template <class F>
-		constexpr auto set_value(F&& f) && noexcept -> void
+		constexpr auto set_value(F&& f) const&& noexcept -> void
 		{
 			static_assert(::std::invocable<::std::remove_cvref_t<F>>,
 				"Sender passed to incite_on must send a function that incites the scheduler!");
@@ -174,12 +210,12 @@ namespace _incite_on
 		}
 
 		template <class... Args>
-		constexpr auto set_error(Args&&... args) && noexcept -> void
+		constexpr auto set_error(Args&&... args) const&& noexcept -> void
 		{
 			_ops->template passthrough<::stdexec::set_error_t>(::std::forward<Args>(args)...);
 		}
 
-		constexpr auto set_stopped() && noexcept -> void
+		constexpr auto set_stopped() const&& noexcept -> void
 		{
 			_ops->template passthrough<::stdexec::set_stopped_t>();
 		}
@@ -192,7 +228,7 @@ namespace _incite_on
 		using operation_state_concept = ::stdexec::operation_state_t;
 		using first_rcvr = receiver<op_state, Rcvr>;
 
-		static_assert(single_sender<Sndr, ::stdexec::env_of_t<Rcvr>>,
+		static_assert(single_sender<Sndr, forwarding_env<::stdexec::env_of_t<Rcvr>>>,
 			"Sender passed to incite_on must send a single function that incites the scheduler!");
 
 		using dependent_sender = decltype(::stdexec::schedule(::std::declval<Sched&>()));
@@ -201,7 +237,7 @@ namespace _incite_on
 
 		template <class Sch, class S, class R>
 			requires ::std::same_as<::std::remove_cvref_t<Sch>, Sched>
-				&& ::std::same_as<::std::remove_cvref_t<S>, Sndr>
+				&& ::std::same_as<::std::remove_cvref_t<S>, ::std::remove_cvref_t<Sndr>>
 		constexpr op_state(Sch&& sch, S&& s, R&& r)
 			noexcept(
 				::std::is_nothrow_constructible_v<Sched, Sch&&>
@@ -287,7 +323,7 @@ namespace _incite_on
 		// stdexec 无 completes_synchronously 查询，按约定不迁移该断言。
 
 		template <class Self, class... Env>
-		using child_completions = ::stdexec::completion_signatures_of_t<copy_cvref_t<Self, S>, Env...>;
+		using child_completions = ::stdexec::completion_signatures_of_t<copy_cvref_t<Self, S>, forwarding_env<Env>...>;
 
 		template <class Self, class... Env>
 		using dependent_completions = ::std::conditional_t<
@@ -311,11 +347,11 @@ namespace _incite_on
 		template <::stdexec::receiver R>
 			requires ::std::copy_constructible<S>
 				&& ::std::copy_constructible<Sched>
-				&& ::stdexec::sender_in<S const&, ::stdexec::env_of_t<R>>
+				&& ::stdexec::sender_in<S const&, forwarding_env<::stdexec::env_of_t<R>>>
 		[[nodiscard]] constexpr auto connect(R&& r) const&
 			noexcept(::std::is_nothrow_constructible_v<
-				op_state<Sched, ::std::remove_cvref_t<R>, S>, Sched const&, S const&, R&&>)
-			-> op_state<Sched, ::std::remove_cvref_t<R>, S>
+				op_state<Sched, ::std::remove_cvref_t<R>, S const&>, Sched const&, S const&, R&&>)
+			-> op_state<Sched, ::std::remove_cvref_t<R>, S const&>
 		{
 			return { _sched, _s, ::std::forward<R>(r) };
 		}

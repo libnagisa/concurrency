@@ -13,9 +13,6 @@ namespace requeue_policy = details::requeue_policy;
 using details::queue_at_front;
 using details::queue_at_back;
 using details::basic_trigger;
-#if __has_include(<mutex>)
-using details::trigger;
-#endif
 
 NAGISA_BUILD_LIB_END
 

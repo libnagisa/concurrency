@@ -43,7 +43,7 @@ inline constexpr struct call_in_critical_section_t
 		noexcept(
 			nothrow_basic_lockable<::std::remove_reference_t<decltype(mutex)>>
 			&& ::std::is_nothrow_invocable_v<decltype(f)>
-			&& (... && ::std::is_nothrow_invocable_v<decltype(pred)>))
+			&& (... && ::std::is_nothrow_invocable_v<decltype(pred)&>))
 		-> decltype(::std::forward<decltype(f)>(f)())
 		requires(sizeof...(pred) < 2)
 	{

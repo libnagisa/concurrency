@@ -25,6 +25,40 @@ concept nothrow_basic_lockable = basic_lockable<Mutex> && requires(Mutex& mutex)
 	{ mutex.unlock() } noexcept;
 };
 
+namespace call_in_critical_section_cpo
+{
+	void call_in_critical_section();
+
+	enum class choose
+	{
+		member,
+		adl,
+		lockable,
+		none,
+	};
+	struct choice_result
+	{
+		choose strategy;
+		bool nothrow;
+	};
+
+	consteval choice_result choice(auto&& mutex, auto&& f, auto&&... pred) noexcept
+	{
+		if constexpr (requires { ::std::forward<decltype(mutex)>(mutex).call_in_critical_section(::std::forward<decltype(f)>(f), ::std::forward<decltype(pred)>(pred)...); })
+			return { choose::member, noexcept(::std::forward<decltype(mutex)>(mutex).call_in_critical_section(::std::forward<decltype(f)>(f), ::std::forward<decltype(pred)>(pred)...)) };
+		else if constexpr (requires { call_in_critical_section(::std::forward<decltype(mutex)>(mutex), ::std::forward<decltype(f)>(f), ::std::forward<decltype(pred)>(pred)...); })
+			return { choose::adl, noexcept(call_in_critical_section(::std::forward<decltype(mutex)>(mutex), ::std::forward<decltype(f)>(f), ::std::forward<decltype(pred)>(pred)...)) };
+		else if constexpr (basic_lockable<decltype(mutex)>)
+			return { choose::lockable,
+				nothrow_basic_lockable<decltype(mutex)>
+				&& ::std::is_nothrow_invocable_v<decltype(f)>
+				&& (... && ::std::is_nothrow_invocable_v<decltype(pred)&>)
+			};
+		else
+			return { choose::none, true };
+	}
+}
+
 inline constexpr struct call_in_critical_section_t
 {
 #if __has_cpp_attribute(gnu::always_inline) && __has_cpp_attribute(gnu::flatten)
@@ -36,25 +70,32 @@ inline constexpr struct call_in_critical_section_t
 #if defined(__cpp_static_call_operator)
 	static
 #endif
-	auto operator()(basic_lockable auto&& mutex, ::std::invocable auto&& f, ::std::predicate auto&&... pred)
+	decltype(auto) operator()(auto&& mutex, ::std::invocable auto&&f, ::std::predicate auto&&... pred)
 #if !defined(__cpp_static_call_operator)
 	const
 #endif
-		noexcept(
-			nothrow_basic_lockable<::std::remove_reference_t<decltype(mutex)>>
-			&& ::std::is_nothrow_invocable_v<decltype(f)>
-			&& (... && ::std::is_nothrow_invocable_v<decltype(pred)&>))
-		-> decltype(::std::forward<decltype(f)>(f)())
+		noexcept(call_in_critical_section_cpo::choice(::std::forward<decltype(mutex)>(mutex), ::std::forward<decltype(f)>(f), ::std::forward<decltype(pred)>(pred)...).nothrow)
 		requires(sizeof...(pred) < 2)
+			&& (call_in_critical_section_cpo::choice(::std::forward<decltype(mutex)>(mutex), ::std::forward<decltype(f)>(f), ::std::forward<decltype(pred)>(pred)...).strategy != call_in_critical_section_cpo::choose::none)
 	{
 #if __has_cpp_attribute(msvc::flatten)
 		[[msvc::flatten]]
 #endif
 		{
+			constexpr auto strategy = call_in_critical_section_cpo::choice(::std::forward<decltype(mutex)>(mutex), ::std::forward<decltype(f)>(f), ::std::forward<decltype(pred)>(pred)...).strategy;
+			if constexpr (strategy == call_in_critical_section_cpo::choose::member)
+				return ::std::forward<decltype(mutex)>(mutex).call_in_critical_section(::std::forward<decltype(f)>(f), ::std::forward<decltype(pred)>(pred)...);
+			else if constexpr (strategy == call_in_critical_section_cpo::choose::adl)
+			{
+				using call_in_critical_section_cpo::call_in_critical_section;
+				return call_in_critical_section(::std::forward<decltype(mutex)>(mutex), ::std::forward<decltype(f)>(f), ::std::forward<decltype(pred)>(pred)...);
+			}
+			else if constexpr (strategy == call_in_critical_section_cpo::choose::lockable)
+			{
 #if __has_include(<mutex>)
 			while (true)
 			{
-				[[maybe_unused]] ::std::lock_guard lock{ mutex };
+				[[maybe_unused]] ::std::scoped_lock lock{ mutex };
 				if ((... && pred()))
 					return ::std::forward<decltype(f)>(f)();
 			}
@@ -71,16 +112,16 @@ inline constexpr struct call_in_critical_section_t
 					return ::std::forward<decltype(f)>(f)();
 			}
 #endif
+			}
 		}
 	}
 } call_in_critical_section{};
+
 
 NAGISA_BUILD_LIB_DETAIL_END
 
 NAGISA_BUILD_LIB_BEGIN
 
-using details::basic_lockable;
-using details::nothrow_basic_lockable;
 using details::call_in_critical_section_t;
 using details::call_in_critical_section;
 

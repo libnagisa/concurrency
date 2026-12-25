@@ -423,12 +423,12 @@ public:
 		return _task_count.load(::std::memory_order_acquire) == 0;
 	}
 
-	[[nodiscard]] constexpr auto schedule() noexcept -> scheduler<queue_at_back>
+	[[nodiscard]] constexpr auto get_scheduler() noexcept -> scheduler<queue_at_back>
 	{
 		return scheduler<queue_at_back>{ this };
 	}
 
-	[[nodiscard]] constexpr auto urgent_schedule() noexcept -> scheduler<queue_at_front>
+	[[nodiscard]] constexpr auto get_urgent_scheduler() noexcept -> scheduler<queue_at_front>
 	{
 		return scheduler<queue_at_front>{ this };
 	}

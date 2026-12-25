@@ -160,9 +160,8 @@ namespace _incite_on
 				{
 					e.query(q, ::std::forward<Args>(args)...);
 				}
-		[[nodiscard]] constexpr auto query(Query q, Args&&... args) const
+		[[nodiscard]] constexpr decltype(auto) query(Query q, Args&&... args) const
 			noexcept(noexcept(_env.query(q, ::std::forward<Args>(args)...)))
-			-> decltype(_env.query(q, ::std::forward<Args>(args)...))
 		{
 			return _env.query(q, ::std::forward<Args>(args)...);
 		}
@@ -400,7 +399,7 @@ template <class Sched>
 	noexcept(::std::is_nothrow_constructible_v<_incite_on::pipeable<::std::remove_cvref_t<Sched>>, Sched&&>)
 	-> _incite_on::pipeable<::std::remove_cvref_t<Sched>>
 {
-	return { ::std::forward<Sched>(sched) };
+	return { {}, ::std::forward<Sched>(sched) };
 }
 
 template <::stdexec::sender S, class Sched>

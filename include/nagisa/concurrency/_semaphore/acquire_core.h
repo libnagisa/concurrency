@@ -185,7 +185,7 @@ public:
 			constexpr operation(operation const&) = delete;
 			constexpr operation& operator=(operation const&) = delete;
 			constexpr operation& operator=(operation&&) = delete;
-			constexpr void start() & noexcept
+			void start() & noexcept
 			{
 				// 先在节点还是线程私有状态时订阅取消——这一步可能同步重入
 				// on_stop（token 已经请求停止）。节点此刻还没发布给任何人，

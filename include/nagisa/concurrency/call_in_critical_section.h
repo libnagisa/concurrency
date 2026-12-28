@@ -61,10 +61,13 @@ namespace call_in_critical_section_cpo
 
 inline constexpr struct call_in_critical_section_t
 {
-#if __has_cpp_attribute(gnu::always_inline) && __has_cpp_attribute(gnu::flatten)
-	[[gnu::always_inline, gnu::flatten]]
+#if __has_cpp_attribute(gnu::always_inline)
+	[[gnu::always_inline]]
 #elif __has_cpp_attribute(msvc::forceinline)
 	[[msvc::forceinline]]
+#endif
+#if __has_cpp_attribute(gnu::flatten)
+	[[gnu::flatten]]
 #endif
 	constexpr
 #if defined(__cpp_static_call_operator)

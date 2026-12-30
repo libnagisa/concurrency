@@ -1,0 +1,7 @@
+// 不使用 #pragma once（需在每个内部头文件末尾配对 pop）
+
+#pragma pop_macro("NAGISA_CONCURRENCY_SEQUENCE_MSVC_FLATTEN")
+#pragma pop_macro("NAGISA_CONCURRENCY_SEQUENCE_FLATTEN")
+#pragma pop_macro("NAGISA_CONCURRENCY_SEQUENCE_FORCEINLINE")
+#pragma pop_macro("NAGISA_CONCURRENCY_SEQUENCE_NO_UNIQUE_ADDRESS")
+#pragma pop_macro("NAGISA_CONCURRENCY_SEQUENCE_ASSERT")

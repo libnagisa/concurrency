@@ -12,6 +12,12 @@ target_include_directories(nagisa_concurrency
 		$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
 		$<INSTALL_INTERFACE:include>
 )
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../dsal/include")
+	target_include_directories(nagisa_concurrency
+		INTERFACE
+			$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../dsal/include>
+	)
+endif()
 if(NOT TARGET nagisa::build_lib)
 	add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../build_lib" nagisa_build_lib)
 endif()
@@ -23,6 +29,9 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 	include(CTest)
 	if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/example/resource_pool/CMakeLists.txt")
 		add_subdirectory(example/resource_pool)
+	endif()
+	if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/example/sequence/CMakeLists.txt")
+		add_subdirectory(example/sequence)
 	endif()
 	add_subdirectory(example/when_all)
 endif()

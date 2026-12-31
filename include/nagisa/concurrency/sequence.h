@@ -1,32 +1,60 @@
 #pragma once
 
-// 序列模块（sequence）纯核心总头文件：零堆分配、零异常依赖、零 <mutex> 依赖。
-//
-// 整体分层划分：
-//   - 基础原语层（_sequence/utils.h, policies.h）：
-//       手动生命周期槽 storage_slot、定长环形缓冲 fixed_ring_buffer、零开销 item sender、
-//       以及基于偏特化扩展的策略萃取体系（queue_for / unregister_storage_traits / ExceptionPolicy）。
-//   - 核心排空引擎（_sequence/push_core.h）：
-//       push_sequence_engine 将“单活跃 next_op 串行化 + O(1) 栈深排空 + 单调终态优先级格”
-//       沉淀为共享 CRTP 引擎，由单源回调与多生产者通道共同复用。
-//   - 数据源与通道层：
-//       * from_callback           ：缓冲型推送回调源（异步/ISR 安全，通过背压策略解耦生产与消费）
-//       * from_blocking_callback  ：阻塞会合型零拷贝回调源（生产者线程阻塞至下游消费完借用视图）
-//       * from_inline_callback    ：同线程同步直通型零拷贝回调源（要求下游 next_op 同步完成）
-//       * basic_channel / watch   ：多生产者通道与状态快照观测器（通过 as_sequence() 接入序列生态）
-//   - 序列适配器层（take / filter）：
-//       零堆分配组合算子；消费端直接复用 stdexec 生态的 exec::transform_each + exec::ignore_all_values。
-//
-// 可选宿主扩展（不使用 #if 自动探测，按需显式包含对应头文件并通过偏特化接入核心）：
-//   - <nagisa/concurrency/sequence/std_support.h>     ：with_std_mutex()、std_blocking_wait_policy
-//   - <nagisa/concurrency/sequence/exception.h>       ：catch_exceptions（捕获异常并转为 exception_ptr）
-//   - <nagisa/concurrency/sequence/dynamic_fifo.h>    ：backpressure::dynamic_fifo（运行期容量环形队列）
-//   - <nagisa/concurrency/sequence/shared_unfenced.h> ：unregister_mode::shared_unfenced（无围栏共享控制块）
+#include "./_sequence/basic_push_sequence.h"
+#include "./_sequence/take.h"
 
-#include "./sequence/from_callback.h"
-#include "./sequence/from_blocking_callback.h"
-#include "./sequence/from_inline_callback.h"
-#include "./sequence/take.h"
-#include "./sequence/filter.h"
-#include "./channel.h"
-#include "./watch.h"
+#include "./_sequence/environment.h"
+
+NAGISA_BUILD_LIB_BEGIN
+
+using details::empty_t;
+using details::null_mutex;
+using details::type_list;
+using details::slot_span;
+using details::offload_on_callback;
+using details::offload_always;
+
+namespace stream_error = details::stream_error;
+namespace queue_overflow = details::queue_overflow;
+namespace wait_policy = details::wait_policy;
+namespace slot = details::slot;
+namespace backpressure = details::backpressure;
+namespace recursion = details::recursion;
+namespace lifecycle = details::lifecycle;
+
+namespace concepts
+{
+	// 外层 4 个 Policy 本身的 concept
+	using details::slot_policy;
+	using details::backpressure_policy;
+	using details::recursion_policy;
+	using details::lifecycle_policy;
+
+	// 辅助策略与内层运行时对象 concept
+	using details::overflow_policy;
+	using details::offload_condition;
+	using details::sync_unregister_handle;
+	using details::async_unregister_handle;
+	using details::valid_sync_reg_result;
+	using details::slot_acquire_result;
+	using details::slot_pool;
+	using details::range_slot_pool;
+	using details::next_item;
+	using details::lane_handle;
+	using details::recursion_driver;
+	using details::complete_outcome;
+	using details::backpressure_controller;
+	using details::terminal_handle;
+	using details::lifecycle_state;
+}
+
+using details::basic_push_sequence_sender;
+using details::make_push_sequence;
+using details::from_inline_callback;
+using details::from_callback;
+using details::from_blocking_callback;
+using details::take;
+
+NAGISA_BUILD_LIB_END
+
+#include <nagisa/build_lib/destruct.h>
